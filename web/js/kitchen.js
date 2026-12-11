@@ -15,8 +15,8 @@
 
   async function load() {
     try {
-      const r = await M.get('/api/pos/kots'); st.orders = r.kots; st.err = null;
-      const news = new Set(r.orders.filter((o) => o.status === 'NEW').map((o) => o.id));
+      const r = await M.get('/api/pos/kots'); st.orders = Array.isArray(r.kots) ? r.kots : []; st.err = null;
+      const news = new Set(st.orders.filter((o) => o.status === 'NEW').map((o) => o.id));
       if (st.seen && [...news].some((id) => !st.seen.has(id))) { beep(); document.title = '● New order · Mishhh'; setTimeout(() => (document.title = 'Kitchen · Mishhh'), 4000); }
       st.seen = news; st.loaded = true;
     } catch (e) { st.err = e.message; }
