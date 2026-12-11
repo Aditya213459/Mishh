@@ -1,0 +1,13 @@
+{
+  "name": "mishhh-restaurant-system",
+  "version": "2.0.0",
+  "description": "Mishhh Cafe & Restaurant: website, admin, billing/POS, kitchen and tables on one database",
+  "private": true,
+  "main": "server.js",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test/smoke.js"
+  },
+  "dependencies": {}
+}
