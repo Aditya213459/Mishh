@@ -18,7 +18,6 @@ const db = store.get();
 // Upgrade path: a database from an older build keeps working.
 db.sessions = db.sessions || {}; db.audit = db.audit || []; db.counters.daily = db.counters.daily || {};
 auth.cleanSessions();
-site.ensure();
 
 const app = mini.app();
 app.use(auth.attach);
@@ -62,6 +61,13 @@ app.listen(PORT, HOST, () => {
   console.log('\n  Mishhh restaurant system is running (' + db.dishes.filter((d) => !d.deleted).length + ' dishes, one database)\n');
   line('Website', '/'); line('Admin', '/admin'); line('Billing', '/billing'); line('Kitchen', '/kitchen'); line('Tables', '/tables');
   ips.forEach((ip) => console.log('  On your Wi-Fi: http://' + ip + ':' + PORT));
+  // Build the customer-site cache after the server has bound its port. This keeps
+  // Render's startup/health check responsive even when the original HTML needs a
+  // one-time media extraction on a fresh instance.
+  setImmediate(() => {
+    try { site.ensure(); console.log('  Customer site cache ready.'); }
+    catch (e) { console.error('  Customer site build failed:', e); }
+  });
   const firsts = db.users.filter((u) => u.mustChange);
   if (firsts.length) console.log('\n  First sign-in (you will be asked to change each password):\n' + firsts.map((u) => '    ' + u.role.padEnd(8) + 'username: ' + u.username + '   password: ' + (process.env[u.role.toUpperCase() + '_PASSWORD'] || u.role + '@mishhh')).join('\n'));
   console.log('\n  Data: ' + store.DB_FILE + '\n');
