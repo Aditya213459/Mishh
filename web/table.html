@@ -1,1 +1,73 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#12271a"><title>Mishhh · Table</title><style>:root{--ink:#12271a;--paper:#f6f7f3;--sage:#e7eee3;--ac:#a82c58;--line:rgba(18,39,26,.14);--card:#fff;--mute:#556b5c;--ok:#1f7a45;--warn:#b7791f;--err:#b42318}*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}button,input,select{font:inherit}header{position:sticky;top:0;z-index:20;background:var(--ink);color:#fff;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px}header b{font-size:22px}main{max-width:900px;margin:auto;padding:14px 14px 110px}.sub{color:#dbe6dc;font-size:12px}.banner{background:#fff1d6;padding:11px 13px;border-radius:12px;margin:12px 0}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px}.cat{display:flex;gap:8px;overflow:auto;padding:4px 0 10px}.cat button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:8px 14px;white-space:nowrap}.cat .on{background:var(--ink);color:#fff}.dish{display:flex;flex-direction:column;gap:8px}.dish b{font-size:16px}.muted{color:var(--mute);font-size:12px}.price{font-weight:700}.add{min-height:40px;border:1px solid var(--ink);border-radius:10px;background:var(--ink);color:#fff;padding:0 12px}.qty{display:flex;align-items:center;gap:7px}.qty button{width:34px;height:34px;border:1px solid var(--line);border-radius:9px;background:#fff}.bar{position:fixed;left:10px;right:10px;bottom:10px;z-index:30;background:var(--ink);color:#fff;border-radius:16px;box-shadow:0 10px 32px rgba(0,0,0,.25);padding:10px}.bar button{width:100%;min-height:48px;border:0;border-radius:12px;background:var(--ac);color:#fff;font-weight:700}.hidden{display:none}.status{margin-top:12px}.status .row{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);padding:10px 0}.pill{padding:3px 9px;border-radius:999px;background:var(--sage);font-size:11px;font-weight:700}.empty{padding:30px 15px;text-align:center;color:var(--mute)}dialog{width:min(560px,94vw);border:0;border-radius:18px;padding:0}dialog::backdrop{background:rgba(0,0,0,.45)}.dh{padding:14px 16px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}.db{padding:16px;max-height:70vh;overflow:auto}.da{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8px}.btn{flex:1;min-height:44px;border-radius:10px;border:1px solid var(--ink);background:var(--ink);color:#fff}.btn.o{background:#fff;color:var(--ink)}</style></head><body><header><div><b>Mishhh</b><div class="sub" id="tableLabel">Table</div></div><button id="billBtn" class="btn" style="display:none;flex:0 0 auto;padding:0 12px">Request bill</button></header><main id="app">Loading…</main><div class="bar" id="cartBar" style="display:none"><button id="cartOpen">View cart · <span id="cartCount">0</span> items</button></div><script src="/static/js/table.js"></script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#111813">
+<title>Mishhh · Table ordering</title>
+<style>
+:root{--ink:#111813;--paper:#f7f6f1;--card:#fff;--muted:#657168;--line:rgba(17,24,19,.11);--pink:#ff6f9e;--pink2:#ff9cbc;--green:#2f7d50;--soft:#edf2ec;--shadow:0 18px 50px rgba(14,23,17,.10)}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding-bottom:110px}button,input,select,textarea{font:inherit}
+.top{position:sticky;top:0;z-index:30;background:rgba(17,24,19,.96);color:#fff;backdrop-filter:blur(14px);padding:calc(10px + env(safe-area-inset-top)) 14px 11px;display:flex;align-items:center;gap:12px}.brand{font:400 25px Georgia,serif}.brand small{display:block;font:500 11px system-ui;opacity:.65;letter-spacing:.1em;text-transform:uppercase}.table-pill{margin-left:auto;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);border-radius:999px;padding:8px 11px;font-size:12px}
+main{width:min(980px,100%);margin:auto;padding:14px}.hero{position:relative;overflow:hidden;border-radius:24px;background:linear-gradient(135deg,#18241b,#2d4432 55%,#111813);color:#fff;padding:24px 20px 22px;box-shadow:var(--shadow)}.hero:after{content:"";position:absolute;width:180px;height:180px;border-radius:50%;right:-70px;top:-70px;background:radial-gradient(circle,rgba(255,111,158,.75),rgba(255,111,158,0));pointer-events:none}.eyebrow{font-size:11px;text-transform:uppercase;letter-spacing:.16em;opacity:.68}.hero h1{font:400 clamp(32px,9vw,52px)/1 Georgia,serif;margin:7px 0}.hero p{margin:0;max-width:580px;color:rgba(255,255,255,.72)}.hero-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}.hero-actions button{min-height:42px;border-radius:12px;padding:0 15px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.09);color:#fff}.hero-actions .primary{background:#fff;color:var(--ink);border-color:#fff}
+.info-row{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:12px 0}.info{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:13px 14px}.info b{display:block;font-size:13px}.info span{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+.controls{position:sticky;top:69px;z-index:20;background:linear-gradient(var(--paper) 78%,transparent);padding:7px 0 14px}.search{display:flex;gap:8px}.search input{flex:1;min-height:48px;border:1px solid var(--line);background:#fff;border-radius:14px;padding:0 15px;outline:none;box-shadow:0 6px 24px rgba(14,23,17,.05)}.search input:focus{border-color:var(--ink)}.cat{display:flex;gap:8px;overflow:auto;padding:9px 0 2px;scrollbar-width:none}.cat::-webkit-scrollbar{display:none}.cat button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:9px 14px;white-space:nowrap;color:var(--muted)}.cat .on{background:var(--ink);border-color:var(--ink);color:#fff}
+.section-head{display:flex;align-items:end;justify-content:space-between;gap:12px;margin:8px 2px 10px}.section-head h2{font:400 27px Georgia,serif;margin:0}.section-head span{color:var(--muted);font-size:12px}
+.menu-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:11px}.dish{position:relative;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;box-shadow:0 7px 26px rgba(14,23,17,.045);overflow:hidden}.dish:before{content:"";display:block;height:7px;width:44px;border-radius:99px;background:var(--soft);margin-bottom:12px}.dish.popular:before{background:linear-gradient(90deg,var(--pink),var(--pink2))}.dish.chef:before{background:linear-gradient(90deg,#5f9b74,#b3d3bd)}.dish h3{font:500 19px/1.2 Georgia,serif;margin:0 0 5px}.dish-meta{display:flex;align-items:center;gap:7px;flex-wrap:wrap;color:var(--muted);font-size:12px}.badge{padding:4px 8px;border-radius:999px;background:#f7e9ef;color:#a63863;font-size:10px;font-weight:700}.badge.green{background:#e8f2eb;color:#397355}.prices{margin-top:12px;display:grid;gap:7px}.price-btn{width:100%;min-height:44px;border-radius:12px;border:1px solid var(--ink);background:var(--ink);color:#fff;padding:0 12px;display:flex;align-items:center;justify-content:space-between}.price-btn small{opacity:.7}.price-btn strong{font-size:14px}.empty{background:#fff;border:1px dashed var(--line);border-radius:18px;padding:34px 16px;text-align:center;color:var(--muted);grid-column:1/-1}
+.status{margin-top:24px}.status-box{background:#fff;border:1px solid var(--line);border-radius:18px;padding:4px 14px}.status-line{display:flex;align-items:center;gap:12px;padding:13px 2px;border-bottom:1px solid var(--line)}.status-line:last-child{border:0}.status-dot{width:10px;height:10px;border-radius:50%;background:#9aa59e;box-shadow:0 0 0 5px #eef1ee;flex:none}.status-dot.live{background:var(--green);box-shadow:0 0 0 5px #e7f2ea}.status-copy{flex:1}.status-copy b{display:block;font-size:14px}.status-copy span{display:block;color:var(--muted);font-size:12px}.status-pill{font-size:10px;font-weight:700;padding:5px 8px;border-radius:999px;background:#eef1ee}.status-pill.live{background:#e7f2ea;color:var(--green)}
+.bottom{position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:40;background:rgba(17,24,19,.96);color:#fff;border:1px solid rgba(255,255,255,.1);border-radius:18px;box-shadow:0 16px 44px rgba(0,0,0,.26);padding:8px}.cart-btn{width:100%;min-height:54px;border:0;border-radius:13px;background:linear-gradient(135deg,#ff6f9e,#d73f70);color:#fff;display:flex;justify-content:space-between;align-items:center;padding:0 15px}.cart-left{display:flex;align-items:center;gap:9px}.cart-count{min-width:25px;height:25px;border-radius:50%;display:grid;place-items:center;background:#fff;color:#b03058;font-weight:800;font-size:12px}.cart-total{font-weight:700}
+dialog{width:min(560px,100vw);max-height:92vh;border:0;border-radius:24px 24px 0 0;padding:0;background:var(--paper);color:var(--ink);box-shadow:0 -20px 70px rgba(0,0,0,.3);margin:auto auto 0}dialog::backdrop{background:rgba(5,10,7,.58)}.dialog-head{display:flex;align-items:center;justify-content:space-between;padding:17px 18px;border-bottom:1px solid var(--line);position:sticky;top:0;background:rgba(247,246,241,.97);z-index:2}.dialog-head h2{font:400 23px Georgia,serif;margin:0}.close{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:#fff}.dialog-body{padding:14px 18px;max-height:60vh;overflow:auto}.cart-item{display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid var(--line)}.cart-info{flex:1}.cart-info b{display:block;font-size:14px}.cart-info span{display:block;color:var(--muted);font-size:12px}.stepper{display:flex;align-items:center;gap:7px}.stepper button{width:34px;height:34px;border:1px solid var(--line);border-radius:10px;background:#fff}.dialog-foot{padding:13px 18px calc(15px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:#fff}.field{margin-bottom:11px}.field label{display:block;color:var(--muted);font-size:12px;margin-bottom:4px}.field input,.field select{min-height:46px;border:1px solid var(--line);background:#fff;border-radius:12px;padding:0 12px;width:100%}.send{width:100%;min-height:50px;border:0;border-radius:14px;background:var(--ink);color:#fff;font-weight:700}.subtle{font-size:12px;color:var(--muted)}.banner{margin:12px 0;padding:11px 13px;border-radius:14px;background:#eef3ee;color:#3f5b47;font-size:12px}.hidden{display:none}
+@media(max-width:640px){.info-row{grid-template-columns:1fr 1fr}.info:nth-child(3){grid-column:1/-1}.menu-grid{grid-template-columns:1fr 1fr;gap:9px}.dish{padding:12px}.dish h3{font-size:17px}.price-btn{min-height:42px;font-size:12px;padding:0 10px}.controls{top:67px}.hero{padding:21px 16px}.hero p{font-size:13px}.section-head h2{font-size:24px}}
+@media(max-width:420px){.menu-grid{grid-template-columns:1fr}.dish{padding:14px}.info-row{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div><div class="brand">Mishhh</div><small>table ordering</small></div>
+  <div class="table-pill" id="tablePill">Table</div>
+  <button id="billBtn" class="hero-actions primary" style="display:none;min-height:40px;border-radius:12px;padding:0 13px;background:#fff;color:#111813;border:0">Bill</button>
+</header>
+<main>
+  <section class="hero" id="hero">
+    <div class="eyebrow">Welcome to Mishhh</div>
+    <h1 id="heroTitle">Your table. Your pace.</h1>
+    <p>Browse the live menu, build your order and send it to the waiter. Every request is checked before it reaches the kitchen.</p>
+    <div class="hero-actions">
+      <button class="primary" id="scrollMenu">Explore menu ↓</button>
+      <button id="scrollStatus">Track requests</button>
+    </div>
+  </section>
+  <div class="info-row">
+    <div class="info"><b>⚡ Fast requests</b><span>Send another round anytime</span></div>
+    <div class="info"><b>🍽 Course aware</b><span>Starter · Main · Dessert</span></div>
+    <div class="info"><b>🔒 Table linked</b><span>Only this session can order</span></div>
+  </div>
+  <div class="controls" id="menuTop">
+    <div class="search"><input id="search" placeholder="Search dishes, categories or favourites…" autocomplete="off"></div>
+    <div class="cat" id="cats"></div>
+  </div>
+  <section id="menuSection">
+    <div class="section-head"><h2>What are you craving?</h2><span id="menuCount"></span></div>
+    <div class="menu-grid" id="menuGrid"></div>
+  </section>
+  <section class="status" id="statusSection">
+    <div class="section-head"><h2>Your requests</h2><span>updates automatically</span></div>
+    <div id="requests" class="status-box"></div>
+    <div class="banner">Need something that is not on the menu? Ask your waiter. For another round, just add items and send a new request.</div>
+  </section>
+</main>
+<div class="bottom" id="cartBar" style="display:none"><button class="cart-btn" id="cartOpen"><span class="cart-left"><span class="cart-count" id="cartCount">0</span><span><b>View cart</b><small style="display:block;opacity:.7">Review & send to waiter</small></span></span><span class="cart-total" id="cartTotal">₹0</span></button></div>
+<dialog id="cartDialog">
+  <div class="dialog-head"><h2>Your table order</h2><button class="close" id="cartClose" aria-label="Close">×</button></div>
+  <div class="dialog-body">
+    <div class="field"><label>Course</label><select id="course"><option>Starter</option><option selected>Main Course</option><option>Side</option><option>Beverage</option><option>Dessert</option></select></div>
+    <div id="cartItems"></div>
+    <div class="field" style="margin-top:13px"><label>Your name (optional)</label><input id="cust" placeholder="For example, Asha"></div>
+    <div class="field"><label>Note for waiter / kitchen</label><input id="note" placeholder="Less spicy, no onion, extra sauce…"></div>
+    <div class="subtle">You can place another course later. Your waiter confirms each request.</div>
+  </div>
+  <div class="dialog-foot"><button class="send" id="sendOrder">Send request to waiter</button></div>
+</dialog>
+<script src="/static/js/table.js"></script>
+</body>
+</html>
