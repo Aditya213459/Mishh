@@ -25,7 +25,7 @@
     catch (e) { throw new Error('Cannot reach the server. Check the Wi-Fi / that the server is running.'); }
     let j = null; try { j = await r.json(); } catch (_) {}
     if (r.status === 401 && !url.startsWith('/api/auth/login')) { location.href = '/login?next=' + encodeURIComponent(location.pathname); throw new Error('Please sign in again.'); }
-    if (!r.ok || !j || j.ok === false) { const e = new Error((j && j.error) || 'Request failed (' + r.status + ')'); e.data = j; throw e; }
+    if (!r.ok || !j || j.ok === false) { const msg = j && j.error && typeof j.error === 'object' ? j.error.message : (j && (j.error || j.message)); const e = new Error(msg || 'Request failed (' + r.status + ')'); e.code = j && j.error && typeof j.error === 'object' ? j.error.code : undefined; e.requestId = j && j.requestId; e.data = j; throw e; }
     return j;
   };
   M.get = (u) => M.api('GET', u); M.post = (u, b) => M.api('POST', u, b || {}); M.put = (u, b) => M.api('PUT', u, b || {}); M.del = (u) => M.api('DELETE', u); M.patch = (u, b) => M.api('PATCH', u, b || {});
