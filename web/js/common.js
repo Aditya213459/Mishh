@@ -66,7 +66,7 @@
     return () => types.forEach((t) => M._es.removeEventListener(t, run));
   };
 
-  const NAV = [['admin', '/admin', 'Admin', ['owner', 'admin']], ['billing', '/billing', 'Billing', ['owner', 'admin', 'billing']], ['tables', '/tables', 'Tables', ['owner', 'admin', 'billing']], ['kitchen', '/kitchen', 'Kitchen', ['owner', 'admin', 'kitchen']]];
+  const NAV = [['admin', '/admin', 'Admin', ['owner', 'admin']], ['waiter', '/waiter', 'Waiter POS', ['owner', 'admin', 'waiter']], ['billing', '/billing', 'Billing', ['owner', 'admin', 'billing']], ['tables', '/tables', 'Tables', ['owner', 'admin', 'billing', 'waiter']], ['kitchen', '/kitchen', 'Kitchen', ['owner', 'admin', 'kitchen', 'waiter']]];
   /* boot(page): checks login, draws top bar, forces first-time password change. Returns the user. */
   M.boot = async (page) => {
     let me;
