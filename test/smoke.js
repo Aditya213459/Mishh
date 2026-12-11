@@ -33,12 +33,12 @@ const pub = (body) => fetch(B + '/api/public/orders', { method: 'POST', headers:
     t('admin page redirects', (await fetch(B + '/admin', { redirect: 'manual' })).status === 302);
     t('api needs login', (await call('x', 'GET', '/api/bootstrap')).s === 401);
     t('wrong password', (await call('o', 'POST', '/api/auth/login', { username: 'owner', password: 'nope' })).s === 401);
-    for (const u of ['owner', 'admin', 'billing', 'kitchen']) { r = await call(u, 'POST', '/api/auth/login', { username: u, password: u + '@mishhh' }); t('login ' + u, r.j.ok && r.j.user.mustChange); }
+    for (const u of ['owner', 'admin', 'waiter', 'billing', 'kitchen']) { r = await call(u, 'POST', '/api/auth/login', { username: u, password: u + '@mishhh' }); t('login ' + u, r.j.ok && r.j.user.mustChange); }
     t('kitchen cannot create dish', (await call('kitchen', 'POST', '/api/dishes', {})).s === 403);
     t('billing cannot see reports', (await call('billing', 'GET', '/api/reports')).s === 403);
     t('billing cannot edit settings', (await call('billing', 'PUT', '/api/settings', {})).s === 403);
     t('admin cannot list users', (await call('admin', 'GET', '/api/users')).s === 403);
-    t('owner lists users', (await call('owner', 'GET', '/api/users')).j.users.length === 4);
+    t('owner lists users', (await call('owner', 'GET', '/api/users')).j.users.length === 5);
     t('kitchen page forbidden', (await fetch(B + '/billing', { headers: { cookie: jar.kitchen }, redirect: 'manual' })).status === 403);
 
     const boot = (await call('admin', 'GET', '/api/bootstrap')).j;
@@ -61,28 +61,80 @@ const pub = (body) => fetch(B + '/api/public/orders', { method: 'POST', headers:
     t('deleted dish gone from site', !(await (await fetch(B + '/')).text()).includes('Test Dish|111|'));
 
     const sold = boot.dishes[1];
-    r = await pub({ name: 'Asha', phone: '9876543210', type: 'delivery', address: 'Kota', items: [{ dishId: honey.id, qty: 2, variant: 0 }] });
-    let pj = await r.json(); t('public order ok', pj.ok && pj.order.total === 586, JSON.stringify(pj));
-    t('tracking works', (await (await fetch(B + '/api/public/orders/' + pj.token)).json()).order.status === 'NEW');
-    t('bad phone rejected', (await pub({ name: 'A', phone: '12', type: 'takeaway', items: [{ dishId: honey.id, qty: 1 }] })).status === 400);
-    t('unknown dish rejected', (await pub({ name: 'Asha', phone: '9876543210', type: 'takeaway', items: [{ dishId: 'nope', qty: 1 }] })).status === 400);
-    t('delivery needs address', (await pub({ name: 'Asha', phone: '9876543210', type: 'delivery', items: [{ dishId: honey.id, qty: 1 }] })).status === 400);
-    await call('kitchen', 'PATCH', '/api/dishes/' + sold.id + '/availability', { available: false });
-    t('sold out rejected', (await pub({ name: 'Asha', phone: '9876543210', type: 'takeaway', items: [{ dishId: sold.id, qty: 1 }] })).status === 400);
-    t('sold out flag on site', (await (await fetch(B + '/')).text()).includes(sold.name + '|' + sold.prices[0] + '|x|'));
-    await call('kitchen', 'PATCH', '/api/dishes/' + sold.id + '/availability', { available: true });
+    const waiter = 'waiter';
 
-    const orders = (await call('kitchen', 'GET', '/api/orders?active=1')).j.orders; const wo = orders.find((o) => o.source === 'website'); t('kitchen sees website order', !!wo);
-    for (const s of ['ACCEPTED', 'PREPARING', 'READY']) { r = await call('kitchen', 'PATCH', '/api/orders/' + wo.id + '/status', { status: s }); t('status ' + s, r.j.ok); }
-    t('kitchen cannot go back', (await call('kitchen', 'PATCH', '/api/orders/' + wo.id + '/status', { status: 'NEW' })).s === 403);
-    t('customer sees READY', (await (await fetch(B + '/api/public/orders/' + pj.token)).json()).order.status === 'READY');
+    t('public ordering disabled', (await pub({ name: 'Asha', phone: '9876543210', type: 'takeaway', items: [{ dishId: honey.id, qty: 1 }] })).status === 410);
+    r = await call(waiter, 'POST', '/api/pos/sessions', { tableId: boot.dishes.length ? boot.categories.length && boot.tables ? boot.tables[0].id : null : null, guests: 4 });
+    const session = r.j.session;
+    t('table session opened', r.j.ok && !!session && session.status === 'OPEN');
+
+    r = await call('x', 'GET', '/api/public/tables/' + session.tableId);
+    const tableInfo = r.j;
+    t('table QR API active', r.j.ok && r.j.active && !!r.j.customerToken);
+    const customerToken = tableInfo.customerToken;
+
+    r = await pub({ name: 'Asha', phone: '9876543210', type: 'dine-in', items: [{ dishId: honey.id, qty: 2, variant: 0 }] });
+    t('legacy website order still blocked', r.status === 410);
+
+    r = await call('waiter', 'POST', '/api/public/tables/' + session.tableId + '/order-requests', { customerToken, customerName: 'Asha', course: 'Starter', idempotencyKey: 'round-1', items: [{ dishId: honey.id, qty: 2, variant: 0 }] });
+    const req1 = r.j.request;
+    t('QR request created', r.j.ok && req1.status === 'PENDING');
+
+    r = await call('waiter', 'GET', '/api/pos/requests');
+    t('waiter sees pending request', r.j.requests.some((x) => x.id === req1.id));
+
+    r = await call('waiter', 'POST', '/api/pos/requests/' + req1.id + '/confirm', { hold: false });
+    const ord1 = r.j.order;
+    t('waiter confirms starter', r.j.ok && ord1.kotNo && ord1.course === 'Starter');
+
+    r = await call('kitchen', 'GET', '/api/pos/kots');
+    t('kitchen sees starter KOT', r.j.kots.some((x) => x.id === ord1.id && x.kotNo === ord1.kotNo));
+
+    for (const s of ['ACCEPTED', 'PREPARING', 'READY']) {
+      r = await call('kitchen', 'PATCH', '/api/pos/kots/' + ord1.id + '/status', { status: s });
+      t('KOT status ' + s, r.j.ok);
+    }
+
+    r = await call('waiter', 'POST', '/api/public/tables/' + session.tableId + '/order-requests', { customerToken, customerName: 'Asha', course: 'Dessert', idempotencyKey: 'round-2', items: [{ dishId: sold.id, qty: 1, variant: 0 }] });
+    const req2 = r.j.request;
+    t('second QR round created', r.j.ok && req2.course === 'Dessert');
+
+    r = await call('waiter', 'POST', '/api/pos/requests/' + req2.id + '/confirm', { hold: true });
+    const ord2 = r.j.order;
+    t('dessert can be held', r.j.ok && ord2.status === 'HOLD' && !ord2.kotNo);
+
+    r = await call('waiter', 'POST', '/api/pos/orders/' + ord2.id + '/fire');
+    t('held dessert fired', r.j.ok && r.j.order.status === 'NEW' && !!r.j.order.kotNo);
+
+    r = await call('kitchen', 'PATCH', '/api/pos/kots/' + ord2.id + '/status', { status: 'READY' });
+    t('dessert KOT ready', r.j.ok);
+
+    r = await call('waiter', 'POST', '/api/pos/sessions/' + session.id + '/request-bill');
+    t('waiter can request bill', r.j.ok && r.j.session.status === 'BILL_REQUESTED');
+
+    r = await call('waiter', 'GET', '/api/pos/sessions/' + session.id);
+    t('one session contains multiple rounds', r.j.orders.filter((o) => o.sessionId === session.id).length === 2);
+
+    r = await call('billing', 'POST', '/api/bills', { orderIds: [ord1.id, ord2.id], discount: { type: 'percent', value: 10 }, payment: { mode: 'cash', tendered: 2000 } });
+    t('multi-round session bill created', r.j.ok);
+    const sessionBill = r.j.bill;
+    t('session bill includes both rounds', sessionBill.orderIds.length === 2);
+
+    r = await call('billing', 'GET', '/api/pos/sessions/' + session.id);
+    t('session closed after payment', r.j.session.status === 'CLOSED');
+
+    r = await call('waiter', 'GET', '/api/tables');
+    t('table becomes available', r.j.tables.find((x) => x.id === session.tableId).status === 'CLOSED' || !r.j.tables.find((x) => x.id === session.tableId).occupied);
+
+    r = await call('waiter', 'POST', '/api/public/tables/' + session.tableId + '/order-requests', { customerToken, idempotencyKey: 'after-close', items: [{ dishId: honey.id, qty: 1, variant: 0 }] });
+    t('old QR token rejected after payment', r.s === 410);
 
     const tb = (await call('billing', 'GET', '/api/tables')).j.tables; t('10 tables', tb.length === 10);
-    r = await call('billing', 'POST', '/api/tables/' + tb[0].id + '/items', { items: [{ dishId: honey.id, qty: 2, variant: 0 }, { dishId: sold.id, qty: 1, variant: 0 }] }); t('table order', r.j.ok, r.j.error);
+    r = await call('waiter', 'POST', '/api/tables/' + tb[0].id + '/items', { guests: 4, items: [{ dishId: honey.id, qty: 2, variant: 0 }, { dishId: sold.id, qty: 1, variant: 0 }] }); t('table order', r.j.ok, r.j.error);
     t('table occupied', (await call('billing', 'GET', '/api/tables')).j.tables[0].occupied);
     t('transfer to same table rejected', (await call('billing', 'POST', '/api/tables/' + tb[0].id + '/transfer', { to: tb[0].id })).s === 400);
     t('transfer ok', (await call('billing', 'POST', '/api/tables/' + tb[0].id + '/transfer', { to: tb[1].id })).j.ok);
-    await call('billing', 'POST', '/api/tables/' + tb[2].id + '/items', { items: [{ dishId: honey.id, qty: 1 }] });
+    await call('waiter', 'POST', '/api/tables/' + tb[2].id + '/items', { guests: 3, items: [{ dishId: honey.id, qty: 1 }] });
     t('transfer onto occupied rejected', (await call('billing', 'POST', '/api/tables/' + tb[1].id + '/transfer', { to: tb[2].id })).s === 400);
     t('merge ok', (await call('billing', 'POST', '/api/tables/' + tb[1].id + '/merge', { to: tb[2].id })).j.ok);
 
