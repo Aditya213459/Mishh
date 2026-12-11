@@ -1,131 +1,113 @@
 (function(){
-  const $=function(s,r){return (r||document).querySelector(s);};
-  const esc=function(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});};
-  const money=function(n){return '₹'+Number(n||0).toLocaleString('en-IN',{maximumFractionDigits:2});};
+  const $=(s,r)=> (r||document).querySelector(s);
+  const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const money=n=>'₹'+Number(n||0).toLocaleString('en-IN',{maximumFractionDigits:2});
+  const ago=iso=>{const m=Math.max(0,Math.floor((Date.now()-new Date(iso))/60000));return m<1?'just now':m+' min ago';};
   const id=decodeURIComponent(location.pathname.split('/').filter(Boolean).pop()||'');
-  const S={table:null,token:null,menu:null,cats:[],cart:new Map(),cat:'',q:'',requests:[],loaded:false};
+  const S={table:null,token:null,menu:[],cart:new Map(),cat:'',q:'',requests:[],loaded:false};
 
   function parseMD(md){
     const cats=[];let cur=null;
-    String(md||'').split(/\r?\n/).forEach(function(line){
+    String(md||'').split(/\r?\n/).forEach(line=>{
       if(!line.trim())return;
-      if(line[0]==='#'){const p=line.slice(1).split('|');cur={group:p[0],title:p[1]||'',note:p[2]||'',variants:(p[2]&&p[2].indexOf('·')>-1?p[2].split('·').map(function(x){return x.trim();}):[]),items:[]};cats.push(cur);}
-      else if(cur){const p=line.split('|');cur.items.push({name:p[0],prices:(p[1]||'').split('/').map(function(x){return x==='–'?null:Number(x);}),flags:p[2]||'',id:p[3]});}
-    });return cats;
+      if(line[0]==='#'){
+        const p=line.slice(1).split('|');
+        cur={group:p[0],title:p[1]||'',note:p[2]||'',variants:(p[2]||'').includes('·')?p[2].split('·').map(x=>x.trim()):[],items:[]};
+        cats.push(cur);
+      }else if(cur){
+        const p=line.split('|');cur.items.push({name:p[0],prices:(p[1]||'').split('/').map(x=>x==='–'?null:Number(x)),flags:p[2]||'',id:p[3]});
+      }
+    });
+    return cats;
   }
-
   async function api(url,opts){
-    const r=await fetch(url,Object.assign({credentials:'same-origin'},opts||{}));
-    let j=null;try{j=await r.json();}catch(_){}
+    const r=await fetch(url,Object.assign({credentials:'same-origin',cache:'no-store'},opts||{}));
+    let j=null;try{j=await r.json()}catch(_){}
     if(!r.ok||!j||j.ok===false)throw new Error((j&&j.error)||('Request failed ('+r.status+')'));
     return j;
   }
-
+  function findDish(key){return S.menu.flatMap(c=>c.items).find(d=>d.id===key)}
+  function cartCount(){let n=0;S.cart.forEach(x=>n+=x.qty);return n}
+  function cartTotal(){let n=0;S.cart.forEach(x=>n+=Number(x.price||0)*x.qty);return n}
+  function add(did,vi){const d=findDish(did);if(!d)return;const key=did+'|'+vi,l=S.cart.get(key)||{key,id:did,name:d.name,vi,price:d.prices[vi],qty:0};l.qty=Math.min(99,l.qty+1);S.cart.set(key,l);drawCart()}
+  function change(key,delta){const l=S.cart.get(key);if(!l)return;l.qty+=delta;if(l.qty<1)S.cart.delete(key);if(l.qty>99)l.qty=99;drawCart();if($('#cartDialog').open)drawCartDialog()}
+  function drawCart(){
+    const n=cartCount();$('#cartBar').style.display=n?'block':'none';$('#cartCount').textContent=n;$('#cartTotal').textContent=money(cartTotal());
+    if($('#cartDialog').open)drawCartDialog();
+  }
+  function drawCartDialog(){
+    const course=$('#course').value;
+    $('#cartItems').innerHTML=[...S.cart.values()].map(l=>'<div class="cart-item"><div class="cart-info"><b>'+esc(l.name)+'</b><span>'+money(l.price)+' · '+esc(course)+'</span></div><div class="stepper"><button type="button" data-dec="'+esc(l.key)+'">−</button><b>'+l.qty+'</b><button type="button" data-inc="'+esc(l.key)+'">+</button></div></div>').join('');
+  }
+  function flags(f){return {popular:f.includes('p'),chef:f.includes('c'),spicy:f.includes('s'),sold:f.includes('x')}}
+  function dishCard(d,c){
+    const f=flags(d.flags);const v=c.variants||[];
+    const priceButtons=d.prices.map((p,i)=>{
+      if(p==null)return '';
+      const key=d.id+'|'+i,qty=S.cart.get(key)?.qty||0;
+      return '<button class="price-btn" type="button" data-add="'+esc(d.id)+'" data-vi="'+i+'"><span>'+(v.length>1?esc(v[i]):'Add to order')+'</span><strong>'+money(p)+(qty?' · '+qty:' +')+'</strong></button>';
+    }).join('');
+    const badges=(f.chef?'<span class="badge green">Chef pick</span>':'')+(f.popular?'<span class="badge">Popular</span>':'')+(f.spicy?'<span class="badge">Spicy</span>':'');
+    return '<article class="dish '+(f.chef?'chef ':'')+(f.popular?'popular':'')+'"><h3>'+esc(d.name)+'</h3><div class="dish-meta">'+badges+'</div><div class="prices">'+priceButtons+'</div></article>';
+  }
+  function drawMenu(){
+    const all=S.menu.flatMap(c=>c.items.map(i=>({d:i,c})));
+    const q=S.q.toLowerCase();
+    const cats='<button class="'+(!S.cat?'on':'')+'" data-cat="">All</button>'+S.menu.map(c=>'<button class="'+(S.cat===c.title?'on':'')+'" data-cat="'+esc(c.title)+'">'+esc(c.title)+'</button>').join('');
+    $('#cats').innerHTML=cats;
+    const list=all.filter(x=>(!S.cat||x.c.title===S.cat)&&(!q||((x.d.name+' '+x.c.title).toLowerCase().includes(q))));
+    const fav=list.filter(x=>x.d.flags.includes('p')||x.d.flags.includes('c'));
+    const shown=list;
+    $('#menuCount').textContent=shown.length+' dishes';
+    $('#menuGrid').innerHTML=shown.length?shown.map(x=>dishCard(x.d,x.c)).join(''):'<div class="empty"><b>No dishes found</b><div>Try another search or category.</div></div>';
+    $('#heroTitle').textContent=S.table?S.table.name+' · eat well, take your time.':'Your table. Your pace.';
+    $('#tablePill').textContent=S.table?S.table.name:'Table';
+  }
+  function requestLine(r){
+    const active=['CONFIRMED','NEW','ACCEPTED','PREPARING','READY'].includes(r.status)||['NEW','ACCEPTED','PREPARING','READY'].includes(r.orderStatus||'');
+    const label=r.status==='PENDING'?'Waiting for waiter':r.status==='REJECTED'?'Rejected':(r.orderStatus||'CONFIRMED');
+    const sub=r.status==='PENDING'?'Request received':r.status==='REJECTED'?(r.reason||'The waiter rejected this request'):(r.kotNo?'Kitchen ticket '+r.kotNo:'Request confirmed');
+    return '<div class="status-line"><span class="status-dot '+(active?'live':'')+'"></span><div class="status-copy"><b>'+esc(r.course||'Order')+' · '+esc(r.no)+'</b><span>'+esc(sub)+' · '+ago(r.createdAt)+'</span></div><span class="status-pill '+(active?'live':'')+'">'+esc(label)+'</span></div>';
+  }
+  function drawRequests(){
+    $('#requests').innerHTML=S.requests.length?S.requests.slice().reverse().map(requestLine).join(''):'<div class="empty" style="padding:24px 8px">Your requests will appear here as the waiter confirms each round.</div>';
+  }
+  async function loadRequests(){if(!S.token)return;try{const r=await api('/api/public/tables/'+encodeURIComponent(id)+'/requests?token='+encodeURIComponent(S.token));S.requests=r.requests||[];drawRequests()}catch(_){}}
   async function load(){
     try{
       const [t,m]=await Promise.all([api('/api/public/tables/'+encodeURIComponent(id)),api('/api/public/menu')]);
-      S.table=t.table;S.token=t.customerToken;S.menu=parseMD(m.md);S.cats=S.menu;S.loaded=true;
-      $('#tableLabel').textContent=S.table.name+(S.table.area?' · '+S.table.area:'');
+      S.table=t.table;S.token=t.customerToken;S.menu=parseMD(m.md);S.loaded=true;
       $('#billBtn').style.display=S.table&&S.active?'block':'none';
-      if(S.token) await loadRequests();
-      draw();
-    }catch(e){$('#app').innerHTML='<div class="card"><h2>Table unavailable</h2><p>'+esc(e.message)+'</p><button class="add" onclick="location.reload()">Refresh</button></div>';S.loaded=true;}
+      if(S.token){$('#hero').classList.add('active');await loadRequests()}else{$('#hero').classList.remove('active')}
+      drawMenu();drawCart();drawRequests();
+      if(!S.token)showWaiting();
+    }catch(e){$('#menuGrid').innerHTML='<div class="empty"><b>Table unavailable</b><div>'+esc(e.message)+'</div><button id="retry" class="price-btn" style="margin-top:12px">Refresh</button></div>';$('#retry')?.addEventListener('click',load)}
   }
-
-  async function loadRequests(){
-    if(!S.token)return;
-    try{const r=await api('/api/public/tables/'+encodeURIComponent(id)+'/requests?token='+encodeURIComponent(S.token));S.requests=r.requests||[];}catch(e){}
+  function showWaiting(){
+    $('#menuGrid').innerHTML='<div class="empty"><b>Your table is not open yet</b><div>Please ask your waiter to open the table session. The QR will start working immediately.</div></div>';
+    $('#menuCount').textContent='Waiting for table';
+    $('#cartBar').style.display='none';
   }
-
-  function cartCount(){let n=0;S.cart.forEach(function(x){n+=x.qty;});return n;}
-
-  function draw(){
-    if(!S.loaded)return;
-    if(!S.table||!S.table.name)return;
-    if(!S.token){
-      $('#app').innerHTML='<div class="banner"><b>Welcome to Mishhh.</b><br>Your waiter has not opened this table yet. Please ask the waiter to open the table session.</div><div class="card"><h2>'+esc(S.table.name)+'</h2><p class="muted">This QR belongs to this table. Once the table is opened, the live menu and ordering controls will appear here.</p></div>';
-      $('#cartBar').style.display='none';return;
-    }
-    const all=S.cats.flatMap(function(c){return c.items.map(function(i){return Object.assign({},i,{cat:c});});});
-    const q=S.q.toLowerCase();
-    const list=all.filter(function(d){return (!S.cat||d.cat.title===S.cat)&&(!q||((d.name+' '+d.cat.title).toLowerCase().includes(q)));});
-    const cats=S.cats.map(function(c){return '<button class="'+(S.cat===c.title?'on':'')+'" data-cat="'+esc(c.title)+'">'+esc(c.title)+'</button>';}).join('');
-    $('#app').innerHTML='<div class="banner"><b>'+esc(S.table.name)+'</b> · Table ordering is request-based. A waiter confirms every request before the kitchen receives it.</div>' +
-      '<input id="search" placeholder="Search menu…" value="'+esc(S.q)+'" style="width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;margin-bottom:8px">' +
-      '<div class="cat"><button class="'+(!S.cat?'on':'')+'" data-cat="">All</button>'+cats+'</div>' +
-      '<div class="grid">'+(list.length?list.map(dish).join(''):'<div class="empty" style="grid-column:1/-1">No dishes found.</div>')+'</div>' +
-      '<div class="status"><h3>Recent requests</h3>'+(S.requests.length?S.requests.slice().reverse().map(requestLine).join(''):'<div class="empty card">Your requests will appear here.</div>')+'</div>';
-    $('#search').oninput=function(e){S.q=e.target.value;draw();};
-    $('#app').onclick=function(e){
-      const c=e.target.closest('[data-cat]'),a=e.target.closest('[data-add]'),inc=e.target.closest('[data-inc]'),dec=e.target.closest('[data-dec]'),cart=e.target.closest('[data-cart]');
-      if(c){S.cat=c.dataset.cat;draw();}
-      if(a){add(a.dataset.add,Number(a.dataset.vi));}
-      if(inc){const l=S.cart.get(inc.dataset.inc);if(l){l.qty=Math.min(99,l.qty+1);drawCart();}}
-      if(dec){const l=S.cart.get(dec.dataset.dec);if(l){l.qty--;if(l.qty<1)S.cart.delete(dec.dataset.dec);drawCart();}}
-      if(cart)openCart();
-    };
-    drawCart();
-  }
-
-  function dish(d){
-    const v=d.cat.variants||[];
-    const buttons=d.prices.map(function(p,i){if(p==null)return '';const key=d.id+'|'+i,l=S.cart.get(key);return '<div class="row" style="display:flex;align-items:center;gap:5px;margin-top:5px"><button class="add" data-add="'+esc(d.id)+'" data-vi="'+i+'" style="flex:1">'+(v.length>1?esc(v[i])+' ':'')+money(p)+(l?' · '+l.qty:'')+'</button></div>';}).join('');
-    return '<div class="card dish"><b>'+esc(d.name)+'</b><div class="muted">'+esc(d.cat.title)+'</div><div class="price">'+buttons+'</div></div>';
-  }
-
-  function add(did,vi){
-    const d=S.cats.flatMap(function(c){return c.items;}).find(function(x){return x.id===did;});if(!d)return;
-    const key=did+'|'+vi,l=S.cart.get(key)||{key:key,id:did,name:d.name,vi:vi,price:d.prices[vi],qty:0};l.qty=Math.min(99,l.qty+1);S.cart.set(key,l);drawCart();
-  }
-
-  function drawCart(){
-    const n=cartCount();$('#cartBar').style.display=n?'block':'none';$('#cartCount').textContent=n;
-  }
-
-  function openCart(){
+  $('#search').addEventListener('input',e=>{S.q=e.target.value;drawMenu()});
+  $('#cats').addEventListener('click',e=>{const b=e.target.closest('[data-cat]');if(!b)return;S.cat=b.dataset.cat;drawMenu()});
+  $('#menuGrid').addEventListener('click',e=>{const b=e.target.closest('[data-add]');if(b)add(b.dataset.add,Number(b.dataset.vi||0))});
+  $('#cartOpen').addEventListener('click',()=>{if(!cartCount())return;drawCartDialog();$('#cartDialog').showModal()});
+  $('#cartClose').addEventListener('click',()=>$('#cartDialog').close());
+  $('#cartDialog').addEventListener('click',e=>{const inc=e.target.closest('[data-inc]'),dec=e.target.closest('[data-dec]');if(inc)change(inc.dataset.inc,1);if(dec)change(dec.dataset.dec,-1)});
+  $('#course').addEventListener('change',drawCartDialog);
+  $('#scrollMenu').addEventListener('click',()=>$('#menuTop').scrollIntoView({behavior:'smooth',block:'start'}));
+  $('#scrollStatus').addEventListener('click',()=>$('#statusSection').scrollIntoView({behavior:'smooth',block:'start'}));
+  $('#billBtn').addEventListener('click',async()=>{try{await api('/api/public/tables/'+encodeURIComponent(id)+'/bill-request',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({customerToken:S.token})});alert('Bill requested. Your waiter has been notified.')}catch(e){alert(e.message)}});
+  $('#sendOrder').addEventListener('click',async()=>{
     if(!cartCount())return;
-    const body=document.createElement('div');
-    let course='Main Course',hold=false;
-    function render(){
-      body.innerHTML='<div class="f"><label>Course</label><select id="course"><option>Starter</option><option selected>Main Course</option><option>Side</option><option>Beverage</option><option>Dessert</option></select></div>' +
-        '<label style="display:flex;gap:8px;align-items:center;margin-bottom:12px"><input id="hold" type="checkbox" style="width:18px;height:18px"> Ask waiter to hold this course</label>' +
-        [...S.cart.values()].map(function(l){return '<div class="row" style="display:flex;align-items:center;gap:7px;border-bottom:1px solid var(--line);padding:8px 0"><div style="flex:1"><b>'+esc(l.name)+'</b><div class="muted">'+money(l.price)+' × '+l.qty+'</div></div><button class="qty" data-dec="'+l.key+'">−</button><b>'+l.qty+'</b><button class="qty" data-inc="'+l.key+'">+</button></div>';}).join('') +
-        '<div class="f" style="margin-top:12px"><label>Your name (optional)</label><input id="cust" placeholder="Asha"></div><div class="f"><label>Note for waiter/kitchen</label><input id="note" placeholder="Less spicy, no onion…"></div>';
-      body.querySelector('#course').value=course;body.querySelector('#hold').checked=hold;
-      body.onclick=function(e){
-        const inc=e.target.closest('[data-inc]'),dec=e.target.closest('[data-dec]');
-        if(inc){const l=S.cart.get(inc.dataset.inc);if(l){l.qty++;render();}}
-        if(dec){const l=S.cart.get(dec.dataset.dec);if(l){l.qty--;if(l.qty<1)S.cart.delete(dec.dataset.dec);render();}}
-      };
-      body.querySelector('#course').onchange=function(e){course=e.target.value;};
-      body.querySelector('#hold').onchange=function(e){hold=e.target.checked;};
-    }
-    render();
-    const dlg=document.createElement('dialog');dlg.innerHTML='<div class="dh"><h3>Your table order</h3><button id="x" style="border:0;background:none;font-size:24px">×</button></div><div class="db"></div><div class="da"><button class="btn o" id="cancel">Cancel</button><button class="btn" id="send">Send request</button></div>';dlg.querySelector('.db').appendChild(body);document.body.appendChild(dlg);dlg.showModal();
-    const close=function(){dlg.close();dlg.remove();};
-    dlg.querySelector('#x').onclick=close;dlg.querySelector('#cancel').onclick=close;
-    dlg.querySelector('#send').onclick=async function(){
-      if(!cartCount())return;
-      const btn=this;btn.disabled=true;
-      try{
-        const key=crypto.randomUUID();
-        const r=await api('/api/public/tables/'+encodeURIComponent(id)+'/order-requests',{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':key},body:JSON.stringify({customerToken:S.token,customerName:body.querySelector('#cust').value.trim(),note:body.querySelector('#note').value.trim(),course:course,hold:hold,idempotencyKey:key,items:[...S.cart.values()].map(function(l){return {dishId:l.id,variant:l.vi,qty:l.qty};})})});
-        S.cart.clear();await loadRequests();close();draw();alert('Request '+r.request.no+' sent to your waiter.');
-      }catch(e){alert(e.message);}finally{btn.disabled=false;}
-    };
-  }
-
-  function requestLine(r){
-    const status=r.orderStatus||r.status;let text=r.status==='PENDING'?'Waiting for waiter confirmation':r.status==='REJECTED'?'Rejected · '+(r.reason||''):(r.kotNo||r.orderNo||'Confirmed');
-    return '<div class="row" style="display:flex;justify-content:space-between;gap:8px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)"><div><b>'+esc(r.course)+'</b><div class="muted">'+esc(text)+' · '+Mago(r.createdAt)+'</div></div><span class="pill">'+esc(status)+'</span></div>';
-  }
-  function Mago(iso){const m=Math.max(0,Math.floor((Date.now()-new Date(iso))/60000));return m<1?'just now':m+' min';}
-
-  $('#billBtn').onclick=async function(){
-    try{await api('/api/public/tables/'+encodeURIComponent(id)+'/bill-request',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({customerToken:S.token})});alert('Bill requested. Your waiter has been notified.');}
-    catch(e){alert(e.message);}
-  };
-
+    const btn=$('#sendOrder');btn.disabled=true;btn.textContent='Sending request…';
+    try{
+      const key=crypto.randomUUID();
+      const body={customerToken:S.token,customerName:$('#cust').value.trim(),note:$('#note').value.trim(),course:$('#course').value,hold:false,idempotencyKey:key,items:[...S.cart.values()].map(l=>({dishId:l.id,variant:l.vi,qty:l.qty}))};
+      const r=await api('/api/public/tables/'+encodeURIComponent(id)+'/order-requests',{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':key},body:JSON.stringify(body)});
+      S.cart.clear();$('#cartDialog').close();$('#cust').value='';$('#note').value='';await loadRequests();drawMenu();drawCart();alert('Request '+r.request.no+' sent to your waiter.');
+    }catch(e){alert(e.message)}finally{btn.disabled=false;btn.textContent='Send request to waiter'}
+  });
+  setInterval(async()=>{if(S.token){await loadRequests();drawRequests()}},6000);
   load();
-  setInterval(async function(){if(!S.token)return;await loadRequests();draw();},6000);
 })();
