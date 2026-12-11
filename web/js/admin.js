@@ -4,8 +4,21 @@
   const isOwner = me.role === 'owner';
   const app = $('#app');
   const TABS = [['dashboard', 'Dashboard'], ['menu', 'Menu'], ['categories', 'Categories'], ['offers', 'Offers'], ['orders', 'Orders'], ['tables', 'Tables'], ['reports', 'Sales & reports'], ['settings', 'Settings']].concat(isOwner ? [['users', 'Staff & backup']] : []);
-  app.innerHTML = `<div class="tabs" id="nav"></div><div id="v"></div>`;
-  $('#nav').innerHTML = TABS.map((t) => `<a class="tab" data-t="${t[0]}" href="#${t[0]}">${t[1]}</a>`).join('');
+  const GROUPS = [
+    ['Overview', ['dashboard']],
+    ['Catalog', ['menu', 'categories', 'offers']],
+    ['Operations', ['orders', 'tables']],
+    ['Insights', ['reports']],
+    ['Configuration', ['settings', 'users']]
+  ];
+  const navHTML = GROUPS.map(([label, keys]) => {
+    const links = keys.filter((k) => TABS.some((t) => t[0] === k)).map((k) => {
+      const t = TABS.find((x) => x[0] === k);
+      return '<a class="tab" data-t="' + t[0] + '" href="#' + t[0] + '">' + t[1] + '</a>';
+    }).join('');
+    return '<div class="side-group"><div class="side-label">' + label + '</div>' + links + '</div>';
+  }).join('');
+  app.innerHTML = '<div class="staff-shell admin-shell"><aside class="staff-sidebar"><div class="staff-brand"><span class="staff-mark">M</span><div><b>Mishhh</b><small>Control center</small></div></div><div id="nav">' + navHTML + '</div><div class="staff-sidebar-foot">One database · live POS</div></aside><section class="staff-main" id="v"></section></div>';
   let cache = null, cleanup = null;
   const loadMenu = async () => (cache = await M.get('/api/bootstrap'));
   const V = () => $('#v');
