@@ -15,7 +15,7 @@
 
   async function load() {
     try {
-      const r = await M.get('/api/orders?active=1'); st.orders = r.orders; st.err = null;
+      const r = await M.get('/api/pos/kots'); st.orders = r.kots; st.err = null;
       const news = new Set(r.orders.filter((o) => o.status === 'NEW').map((o) => o.id));
       if (st.seen && [...news].some((id) => !st.seen.has(id))) { beep(); document.title = '● New order · Mishhh'; setTimeout(() => (document.title = 'Kitchen · Mishhh'), 4000); }
       st.seen = news; st.loaded = true;
@@ -27,8 +27,8 @@
     const who = o.type === 'dine-in' ? (o.tableName || 'Dine-in') : (o.customer.name || M.TYPE[o.type]);
     const mgr = ['owner', 'admin'].includes(M.user.role), prev = COLS[COLS.findIndex((c) => c[0] === o.status) - 1];
     return `<div class="card" data-id="${o.id}" style="padding:12px;margin:0 0 10px;${late === 'err' ? 'border-color:var(--err)' : late === 'warn' ? 'border-color:var(--warn)' : ''}">
-      <div class="row" style="justify-content:space-between;gap:6px;flex-wrap:nowrap"><b style="font-size:17px">${esc(o.no)} · ${esc(who)}</b><span class="nowrap ${late === 'err' ? 'err' : 'mute'} sm" style="flex:none;min-width:0">${mins}m</span></div>
-      <div class="sm mute" style="margin-bottom:6px"><span class="badge">${M.TYPE[o.type]}</span> ${o.source === 'website' ? '<span class="badge" style="background:#fde8ef;color:var(--ac)">Website</span>' : ''} ${o.time ? '· for ' + esc(o.time) : ''}</div>
+      <div class="row" style="justify-content:space-between;gap:6px;flex-wrap:nowrap"><b style="font-size:17px">${esc(o.kotNo || o.no)} · ${esc(who)}</b><span class="nowrap ${late === 'err' ? 'err' : 'mute'} sm" style="flex:none;min-width:0">${mins}m</span></div>
+      <div class="sm mute" style="margin-bottom:6px"><span class="badge">${M.TYPE[o.type]}</span> ${o.course ? '<span class="badge">' + esc(o.course) + '</span> ' : ''} ${o.time ? '· for ' + esc(o.time) : ''}</div>
       ${M.lines(o.items)}${o.note ? `<div class="sm" style="margin-top:6px;padding:6px 8px;background:#fff1d6;border-radius:6px">📝 ${esc(o.note)}</div>` : ''}
       ${o.type === 'delivery' ? `<div class="sm mute" style="margin-top:6px">📍 ${esc(o.customer.address)} · ${esc(o.customer.phone)}</div>` : ''}
       <div class="row" style="margin-top:10px;gap:6px">${col[3] ? `<button class="btn sm ${col[0] === 'READY' ? 'ok' : ''}" data-a="next" style="flex:2">${col[2]}</button>` : ''}
@@ -44,15 +44,15 @@
       const items = list.filter((o) => o.status === c[0]).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
       return `<section style="scroll-snap-align:start;min-width:250px"><div class="row" style="justify-content:space-between;margin-bottom:8px;flex-wrap:nowrap"><b>${c[1]}</b><span class="badge b-${c[0]}">${items.length}</span></div>${items.map((o) => card(o, c)).join('') || '<div class="empty sm" style="padding:22px 8px;border:1px dashed var(--line);border-radius:10px">Nothing here</div>'}</section>`;
     }).join('') + '</div>';
-    if (!st.orders.some((o) => o.status !== 'COMPLETED') && !st.err) $('#board').insertAdjacentHTML('afterbegin', '<p class="mute sm">No live orders. New website, table and counter orders appear here automatically.</p>');
+    if (!st.orders.some((o) => o.status !== 'COMPLETED') && !st.err) $('#board').insertAdjacentHTML('afterbegin', '<p class="mute sm">No live KOTs. Confirmed table and counter orders appear here automatically.</p>');
   }
   $('#board').onclick = async (e) => {
     const b = e.target.closest('[data-a]'); if (!b) return;
     const o = st.orders.find((x) => x.id === b.closest('[data-id]').dataset.id); if (!o) return;
     const col = COLS.find((c) => c[0] === o.status), i = COLS.indexOf(col);
     b.disabled = true;
-    if (b.dataset.a === 'next') await M.act(() => M.patch('/api/orders/' + o.id + '/status', { status: col[3] }));
-    if (b.dataset.a === 'back') await M.act(() => M.patch('/api/orders/' + o.id + '/status', { status: COLS[i - 1][0] }));
+    if (b.dataset.a === 'next') await M.act(() => M.patch('/api/pos/kots/' + o.id + '/status', { status: col[3] }));
+    if (b.dataset.a === 'back') await M.act(() => M.patch('/api/pos/kots/' + o.id + '/status', { status: COLS[i - 1][0] }));
     if (b.dataset.a === 'cancel') { const why = o.status === 'NEW' ? '' : await M.prompt('Reason for cancelling ' + o.no + '?', 'e.g. out of stock'); if (why !== null) { if (o.status === 'NEW' && !(await M.confirm('Cancel order ' + o.no + '?', 'Cancel order', 'danger'))) { b.disabled = false; return; } await M.act(() => M.post('/api/orders/' + o.id + '/cancel', { reason: why })); } }
     load();
   };
@@ -69,6 +69,6 @@
     draw2(); $('#sq', dlg.body).oninput = draw2;
     dlg.body.onchange = async (e) => { const d = e.target.dataset.d; if (!d) return; const on = e.target.checked; const r = await M.act(() => M.patch('/api/dishes/' + d + '/availability', { available: on }), on ? 'Available again' : 'Marked unavailable'); if (!r) e.target.checked = !on; };
   };
-  M.live(['order'], load); setInterval(load, 30000); setInterval(draw, 30000);
+  M.live(['order', 'kitchen', 'pos'], load); setInterval(load, 30000); setInterval(draw, 30000);
   load();
 })();
