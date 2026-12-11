@@ -8,6 +8,7 @@ const store = require('./lib/store');
 const seed = require('./lib/seed');
 const auth = require('./lib/auth');
 const site = require('./lib/site');
+const pos = require('./lib/pos');
 
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || '0.0.0.0';
@@ -18,6 +19,7 @@ const db = store.get();
 // Upgrade path: a database from an older build keeps working.
 db.sessions = db.sessions || {}; db.audit = db.audit || []; db.counters.daily = db.counters.daily || {};
 auth.cleanSessions();
+pos.ensureSchema(db);
 
 const app = mini.app();
 app.use(auth.attach);
@@ -34,7 +36,15 @@ app.get('/shared/calc.js', (req, res) => res.sendFile(path.join(__dirname, 'lib'
 app.get('/healthz', (req, res) => res.json({ ok: true, version: store.get().version }));
 
 /* ---- staff screens: each only opens for the roles that need it ---- */
-const PAGES = { admin: ['owner', 'admin'], billing: ['owner', 'admin', 'billing'], kitchen: ['owner', 'admin', 'kitchen'], tables: ['owner', 'admin', 'billing'] };
+const PAGES = { admin: ['owner', 'admin'], billing: ['owner', 'admin', 'billing'], kitchen: ['owner', 'admin', 'kitchen', 'waiter'], tables: ['owner', 'admin', 'billing', 'waiter'], waiter: ['owner', 'admin', 'waiter'] };
+app.get('/waiter', (req, res) => {
+  if (!req.user) return res.redirect('/login?next=/waiter');
+  if (!['owner', 'admin', 'waiter'].includes(req.user.role)) return res.status(403).send('This area is not for your role.', 'text/plain');
+  res.set('Cache-Control', 'no-store'); res.sendFile(path.join(WEB, 'waiter.html'));
+});
+app.get('/table/:id', (req, res) => {
+  res.set('Cache-Control', 'no-store'); res.sendFile(path.join(WEB, 'table.html'));
+});
 app.get('/login', (req, res) => {
   if (req.user && !req.query.switch) return res.redirect(auth.HOME[req.user.role] || '/');
   res.sendFile(path.join(WEB, 'login.html'));
