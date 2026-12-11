@@ -154,13 +154,25 @@
     const sv = $('#sv', body); if (sv) { sv.onclick = async () => { if (await M.act(() => M.patch('/api/orders/' + o.id + '/status', { status: $('#ns', body).value }), 'Status updated')) { dlg.close(); reload(); } }; $('#cx', body).onclick = async () => { const why = await M.prompt('Reason for cancelling?'); if (why !== null && await M.act(() => M.post('/api/orders/' + o.id + '/cancel', { reason: why }), 'Order cancelled')) { dlg.close(); reload(); } }; }
   }
 
+  async function printTableQR(id) {
+    const r = await M.act(() => M.get('/api/pos/tables/' + id + '/qr')); if (!r) return;
+    const w = window.open('', '_blank', 'width=480,height=720'); if (!w) return M.toast('Pop-ups are blocked. Allow pop-ups to print the QR.', 'err');
+    w.document.write('<!doctype html><html><head><title>' + esc(r.table.name) + ' · Mishhh QR</title><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{font-family:system-ui;text-align:center;padding:28px;color:#17231b;background:#f4f5f1}img{width:320px;max-width:82vw}h1{font:400 38px Georgia;margin:0 0 6px}.url{word-break:break-all;color:#66746b;font-size:12px}</style></head><body><h1>Mishhh</h1><h2>' + esc(r.table.name) + '</h2><p>Scan at this table to order.</p><img src="' + esc(r.qrUrl) + '"><p class="url">' + esc(r.tableUrl) + '</p><script>window.onload=function(){setTimeout(function(){window.print()},350)}</script></body></html>');
+    w.document.close();
+  }
+
   /* -------------------------------- tables ------------------------------- */
   async function tables() {
     const draw = async () => {
       const { tables: ts } = await M.get('/api/tables');
-      V().innerHTML = `<div class="bar"><h2>Tables</h2><button class="btn" id="at">+ Add table</button></div>` + (ts.length ? `<div class="tw"><table><thead><tr><th>Table</th><th class="n">Seats</th><th>Area</th><th>Status</th><th></th></tr></thead><tbody>${ts.map((t) => `<tr><td><b>${esc(t.name)}</b></td><td class="n">${t.seats}</td><td>${esc(t.area || '–')}</td><td>${t.occupied ? `<span class="badge b-NEW">Occupied · ${money(t.amount)}</span>` : '<span class="badge b-READY">Free</span>'}</td><td class="r nowrap"><button class="btn sm o" data-e="${t.id}">Edit</button> <button class="btn sm danger" data-x="${t.id}">Delete</button></td></tr>`).join('')}</tbody></table></div><p class="mute sm">Staff run tables from the <a href="/tables">Tables screen</a>.</p>` : M.empty('No tables', 'Add your tables so waiters and billing can use them.'));
+      V().innerHTML = `<div class="bar"><h2>Tables</h2><button class="btn" id="at">+ Add table</button></div>` + (ts.length ? `<div class="tw"><table><thead><tr><th>Table</th><th class="n">Seats</th><th>Area</th><th>Status</th><th></th></tr></thead><tbody>${ts.map((t) => `<tr><td><b>${esc(t.name)}</b></td><td class="n">${t.seats}</td><td>${esc(t.area || '–')}</td><td>${t.occupied ? `<span class="badge b-NEW">Occupied · ${money(t.amount)}</span>` : '<span class="badge b-READY">Free</span>'}</td><td class="r nowrap"><button class="btn sm o" data-qr="${t.id}">QR</button> <button class="btn sm o" data-e="${t.id}">Edit</button> <button class="btn sm danger" data-x="${t.id}">Delete</button></td></tr>`).join('')}</tbody></table></div><p class="mute sm">Staff run tables from the <a href="/tables">Tables screen</a>.</p>` : M.empty('No tables', 'Add your tables so waiters and billing can use them.'));
       $('#at').onclick = () => form(null);
-      V().onclick = async (e) => { const ed = e.target.closest('[data-e]'), x = e.target.closest('[data-x]'); if (ed) form(ts.find((t) => t.id === ed.dataset.e)); if (x && await M.confirm('Delete this table?', 'Delete', 'danger') && await M.act(() => M.del('/api/tables/' + x.dataset.x), 'Table deleted')) draw(); };
+      V().onclick = async (e) => {
+        const qr = e.target.closest('[data-qr]'), ed = e.target.closest('[data-e]'), x = e.target.closest('[data-x]');
+        if (qr) return printTableQR(qr.dataset.qr);
+        if (ed) form(ts.find((t) => t.id === ed.dataset.e));
+        if (x && await M.confirm('Delete this table?', 'Delete', 'danger') && await M.act(() => M.del('/api/tables/' + x.dataset.x), 'Table deleted')) draw();
+      };
     };
     const form = (t) => { const body = document.createElement('div'); body.innerHTML = `<div class="row"><div class="f"><label>Name *</label><input id="tn" value="${esc(t ? t.name : '')}" placeholder="T11" maxlength="12"></div><div class="f"><label>Seats</label><input id="ts" type="number" min="1" max="50" value="${t ? t.seats : 4}"></div></div><div class="f"><label>Area</label><input id="ta" value="${esc(t ? t.area : '')}" placeholder="Dining, Play zone side…"></div>`; M.dialog({ title: t ? 'Edit table' : 'Add table', body, actions: [{ label: 'Cancel', cls: 'o', onclick: (c) => c() }, { label: 'Save', cls: 'ac', onclick: async (close) => { const b = { name: $('#tn', body).value, seats: $('#ts', body).value, area: $('#ta', body).value }; if (await M.act(() => (t ? M.put('/api/tables/' + t.id, b) : M.post('/api/tables', b)), 'Saved')) { close(); draw(); } } }] }); };
     await draw(); liveReload(['tables'], draw);
