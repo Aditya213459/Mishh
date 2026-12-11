@@ -120,7 +120,7 @@ const pub = (body) => fetch(B + '/api/public/orders', { method: 'POST', headers:
     const sessionBill = r.j.bill;
     t('session bill includes both rounds', sessionBill.orderIds.length === 2);
 
-    r = await call('billing', 'GET', '/api/pos/sessions/' + session.id);
+    r = await call('waiter', 'GET', '/api/pos/sessions/' + session.id);
     t('session closed after payment', r.j.session.status === 'CLOSED');
 
     r = await call('waiter', 'GET', '/api/tables');
