@@ -94,6 +94,9 @@
     });
   };
 
+  /* polished application shell */
+  M.navPage = (page) => { const p = document.body; p.dataset.page = page; };
+
   /* ---------- printable bill (80 mm thermal friendly) ---------- */
   M.billHtml = (b, dup) => {
     const e = M.esc, m = M.money2, sh = b.shop || {};
@@ -118,7 +121,7 @@ ${line('Subtotal', m(b.subtotal))}${line('Discount' + (b.discountType === 'perce
   };
 
   /* order-line summary used by kitchen + tables */
-  M.lines = (items) => items.map((i) => `<div class="sm"><b>${i.qty}×</b> ${M.esc(i.name)}${i.variant ? ' <span class="mute">(' + M.esc(i.variant) + ')</span>' : ''}${i.note ? ' <i class="mute">– ' + M.esc(i.note) + '</i>' : ''}</div>`).join('');
+  M.lines = (items) => (Array.isArray(items) ? items : []).map((i) => `<div class="sm order-line"><b>${Number(i.qty)||0}×</b> ${M.esc(i.name || 'Item')}${i.variant ? ' <span class="mute">(' + M.esc(i.variant) + ')</span>' : ''}${i.note ? ' <i class="mute">– ' + M.esc(i.note) + '</i>' : ''}</div>`).join('');
   M.empty = (title, text) => `<div class="empty"><b>${M.esc(title)}</b>${M.esc(text || '')}</div>`;
   M.loading = (t) => `<div class="load"><span class="spin"></span>${M.esc(t || 'Loading…')}</div>`;
   M.TYPE = { 'dine-in': 'Dine-in', takeaway: 'Takeaway', delivery: 'Delivery' };
