@@ -26,20 +26,29 @@
   function open(id) { current = id; dlg && dlg.close(); dlg = M.dialog({ title: '', body: '<div id="td"></div>', onclose: () => { current = null; dlg = null; } }); refreshDetail(); }
   function refreshDetail() {
     const t = tables.find((x) => x.id === current); if (!dlg) return; if (!t) { dlg.close(); return; }
-    dlg.el.querySelector('.dh h3').textContent = t.name + ' · ' + (t.occupied ? 'Occupied' : 'Free');
+    dlg.el.querySelector('.dh h3').textContent = t.name + ' · ' + (t.occupied ? (t.sessionNo ? 'Session ' + t.sessionNo : 'Occupied') : 'Free');
     const box = dlg.el.querySelector('#td');
     box.innerHTML = `${t.orders.length ? t.orders.map((o) => `<div style="padding:8px 0;border-bottom:1px solid var(--line)"><div class="row" style="justify-content:space-between;flex-wrap:nowrap"><span class="sm mute">${esc(o.no)} · ${M.time(o.createdAt)}</span><span class="badge b-${o.status}">${o.status}</span></div>${M.lines(o.items)}${o.note ? `<div class="sm mute">📝 ${esc(o.note)}</div>` : ''}${o.status === 'NEW' ? `<button class="btn sm danger" data-cancel="${o.id}" style="margin-top:6px">Cancel order</button>` : ''}</div>`).join('') + `<div class="row" style="justify-content:space-between;font:400 24px var(--d);margin:12px 0"><span>Running total (incl. GST)</span><span>${money(t.amount)}</span></div>` : M.empty('No orders yet', 'Add items to open this table.')}
-      <div class="row" style="gap:8px"><button class="btn" data-a="add" style="flex:2">+ Add items</button>${t.occupied ? `<button class="btn ok" data-a="bill" style="flex:2">Close bill</button><button class="btn o" data-a="transfer">Transfer</button><button class="btn o" data-a="merge">Merge</button>` : ''}</div>`;
+      <div class="row" style="gap:8px"><button class="btn o" data-a="qr">QR</button><button class="btn" data-a="add" style="flex:2">+ Add items</button>${t.occupied ? `<button class="btn ok" data-a="bill" style="flex:2">Close bill</button><button class="btn o" data-a="transfer">Transfer</button><button class="btn o" data-a="merge">Merge</button>` : ''}</div>`;
   }
   document.addEventListener('click', async (e) => {
     const c = e.target.closest('[data-cancel]'), a = e.target.closest('[data-a]');
     if (!dlg || !dlg.el.contains(e.target)) return;
     if (c && await M.confirm('Cancel this order? The kitchen will be told.', 'Cancel order', 'danger')) { await M.act(() => M.post('/api/orders/' + c.dataset.cancel + '/cancel', { reason: 'Cancelled at table' }), 'Cancelled'); load(); }
     if (!a) return; const t = tables.find((x) => x.id === current);
+    if (a.dataset.a === 'qr') showQR(t.id);
     if (a.dataset.a === 'add') addItems(t);
     if (a.dataset.a === 'bill') location.href = '/billing?table=' + t.id;
     if (a.dataset.a === 'transfer' || a.dataset.a === 'merge') pick(t, a.dataset.a);
   });
+  async function showQR(id) {
+    const r = await M.act(() => M.get('/api/pos/tables/' + id + '/qr')); if (!r) return;
+    const w = window.open('', '_blank', 'width=480,height=720');
+    if (!w) return M.toast('Pop-ups are blocked. Allow pop-ups to print the table QR.', 'err');
+    w.document.write('<!doctype html><html><head><title>' + esc(r.table.name) + ' · Mishhh</title><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{font-family:system-ui;text-align:center;padding:28px;color:#12271a}img{width:300px;max-width:82vw}.card{display:inline-block;border:2px solid #12271a;border-radius:18px;padding:24px 22px;max-width:410px}h1{font-family:Georgia,serif;font-size:34px;margin:0 0 4px}button{margin-top:18px;padding:12px 22px;font-size:16px;border-radius:10px;border:1px solid #12271a;background:#12271a;color:#fff}.url{word-break:break-all;color:#666;font-size:11px}</style></head><body><div class="card"><h1>Mishhh</h1><h2>' + esc(r.table.name) + '</h2><p>Scan to view the menu and request from your table.</p><img src="' + esc(r.qrUrl) + '"><p class="url">' + esc(r.tableUrl) + '</p><button onclick="print()">Print table card</button></div></body></html>');
+    w.document.close();
+  }
+
   function pick(t, kind) {
     const targets = tables.filter((x) => x.id !== t.id && (kind === 'merge' ? x.occupied : !x.occupied));
     if (!targets.length) return M.toast(kind === 'merge' ? 'There is no other occupied table to merge with.' : 'No free table available.', 'err');
