@@ -24,7 +24,7 @@
   }
   function card(o, col) {
     const mins = Math.floor((Date.now() - new Date(o.createdAt)) / 60000), late = o.status !== 'READY' && o.status !== 'COMPLETED' ? (mins >= 25 ? 'err' : mins >= 15 ? 'warn' : '') : '';
-    const who = o.type === 'dine-in' ? (o.tableName || 'Dine-in') : (o.customer.name || M.TYPE[o.type]);
+    const who = o.type === 'dine-in' ? (o.tableName || 'Dine-in') : ((o.customer && o.customer.name) || M.TYPE[o.type] || o.type || 'Order');
     const mgr = ['owner', 'admin'].includes(M.user.role), prev = COLS[COLS.findIndex((c) => c[0] === o.status) - 1];
     return `<div class="card" data-id="${o.id}" style="padding:12px;margin:0 0 10px;${late === 'err' ? 'border-color:var(--err)' : late === 'warn' ? 'border-color:var(--warn)' : ''}">
       <div class="row" style="justify-content:space-between;gap:6px;flex-wrap:nowrap"><b style="font-size:17px">${esc(o.kotNo || o.no)} · ${esc(who)}</b><span class="nowrap ${late === 'err' ? 'err' : 'mute'} sm" style="flex:none;min-width:0">${mins}m</span></div>
