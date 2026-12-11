@@ -24,7 +24,7 @@
 
   /* ------------------------------- layout ------------------------------- */
   function shell() {
-    app.innerHTML = `<div class="tabs" id="mt"><button class="tab" data-m="new">New bill</button><button class="tab" data-m="open">Open orders <span class="badge" id="oc">0</span></button><button class="tab" data-m="hist">Bill history</button></div><div id="view"></div>`;
+    app.innerHTML = '<div class="staff-shell billing-shell"><section class="staff-main"><header class="workspace-head"><div><div class="eyebrow">Finance</div><h1>Billing</h1><p>Build, review and settle bills without leaving the payment flow.</p></div><div class="workspace-actions"><span class="live-dot">Live</span></div></header><div class="billing-nav tabs" id="mt"><button class="tab" data-m="new">New bill</button><button class="tab" data-m="open">Open orders <span class="badge" id="oc">0</span></button><button class="tab" data-m="hist">Bill history</button></div><div id="view"></div></section></div>';
     $('#mt').onclick = (e) => { const b = e.target.closest('.tab'); if (b) setMode(b.dataset.m); };
   }
   function setMode(m) { S.mode = m; $$('#mt .tab').forEach((b) => b.classList.toggle('on', b.dataset.m === m)); ({ new: drawNew, open: drawOpen, hist: drawHist })[m](); }
