@@ -64,7 +64,7 @@ const pub = (body) => fetch(B + '/api/public/orders', { method: 'POST', headers:
     const waiter = 'waiter';
 
     t('public ordering disabled', (await pub({ name: 'Asha', phone: '9876543210', type: 'takeaway', items: [{ dishId: honey.id, qty: 1 }] })).status === 410);
-    r = await call(waiter, 'POST', '/api/pos/sessions', { tableId: boot.dishes.length ? boot.categories.length && boot.tables ? boot.tables[0].id : null : null, guests: 4 });
+    r = await call(waiter, 'POST', '/api/pos/sessions', { tableId: boot.tables[0].id, guests: 4 });
     const session = r.j.session;
     t('table session opened', r.j.ok && !!session && session.status === 'OPEN');
 
