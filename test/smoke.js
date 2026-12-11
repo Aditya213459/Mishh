@@ -146,30 +146,30 @@ const pub = (body) => fetch(B + '/api/public/orders', { method: 'POST', headers:
     r = await call('billing', 'POST', '/api/bills', { orderIds: open.map((o) => o.id), discount: { type: 'percent', value: 10 }, payment: { mode: 'cash', tendered: 2000 } });
     t('bill created', r.j.ok, r.j.error); const bill = r.j.bill;
     t('bill total matches calc', bill.total === exp.total && bill.subtotal === subtotal, bill.total + ' vs ' + exp.total);
-    t('bill change', bill.payment.change === 2000 - bill.total); t('bill no format', /^MSH-\d{8}-0001$/.test(bill.no), bill.no);
+    t('bill change', bill.payment.change === 2000 - bill.total); t('bill no format', /^MSH-\d{8}-0002$/.test(bill.no), bill.no);
     t('items merged', bill.items.length === 2 && bill.items[0].qty === 3);
     t('double bill rejected', (await call('billing', 'POST', '/api/bills', { orderIds: [open[0].id], payment: { mode: 'cash' } })).s === 400);
     t('table free after bill', !(await call('billing', 'GET', '/api/tables')).j.tables[2].occupied);
 
-    r = await call('billing', 'POST', '/api/bills', { type: 'takeaway', items: [{ code: 'm001', qty: 1 }], payment: { mode: 'upi', ref: 'X1' } }); t('quick bill by billing code', r.j.ok && r.j.bill.items[0].price === 279 && r.j.bill.no.endsWith('0002'), r.j.error);
+    r = await call('billing', 'POST', '/api/bills', { type: 'takeaway', items: [{ code: 'm001', qty: 1 }], payment: { mode: 'upi', ref: 'X1' } }); t('quick bill by billing code', r.j.ok && r.j.bill.items[0].price === 279 && r.j.bill.no.endsWith('0003'), r.j.error);
     r = await call('billing', 'POST', '/api/bills', { type: 'takeaway', items: [{ code: 'MISH-0001', qty: 1 }], payment: { mode: 'card' } }); t('quick bill by unique code', r.j.ok, r.j.error);
     t('quick bill created kitchen order', (await call('kitchen', 'GET', '/api/orders?active=1')).j.orders.some((o) => o.source === 'pos' && o.type === 'takeaway'));
     t('empty bill rejected', (await call('billing', 'POST', '/api/bills', { type: 'takeaway', items: [], payment: { mode: 'cash' } })).s === 400);
     t('bad payment rejected', (await call('billing', 'POST', '/api/bills', { type: 'takeaway', items: [{ code: 'M001', qty: 1 }], payment: { mode: 'bitcoin' } })).s === 400);
-    t('history', (await call('billing', 'GET', '/api/bills?date=' + bill.date)).j.bills.length === 3);
+    t('history', (await call('billing', 'GET', '/api/bills?date=' + bill.date)).j.bills.length === 4);
     t('reprint counts', (await call('billing', 'POST', '/api/bills/' + bill.id + '/print')).j.bill.printCount === 1);
     t('billing cannot void', (await call('billing', 'POST', '/api/bills/' + bill.id + '/void', { reason: 'x' })).s === 403);
 
-    const rep = (await call('admin', 'GET', '/api/reports')).j; t('report bills', rep.summary.bills === 3, rep.summary.bills);
-    t('report revenue = sum of bills', Math.abs(rep.summary.revenue - (bill.total + 293.00 + 293.00)) < 0.01 || rep.summary.revenue > bill.total, rep.summary.revenue);
-    t('report payments', rep.payments.length === 3); t('report top dish', rep.topDishes[0].name.startsWith('Honey'));
-    await call('admin', 'POST', '/api/bills/' + bill.id + '/void', { reason: 'test' }); t('void excluded', (await call('admin', 'GET', '/api/reports')).j.summary.bills === 2);
+    const rep = (await call('admin', 'GET', '/api/reports')).j; t('report bills', rep.summary.bills === 4, rep.summary.bills);
+    t('report revenue includes POS bills', rep.summary.revenue > bill.total, rep.summary.revenue);
+    t('report payments', rep.payments.length === 4); t('report top dish', rep.topDishes[0].name.startsWith('Honey'));
+    await call('admin', 'POST', '/api/bills/' + bill.id + '/void', { reason: 'test' }); t('void excluded', (await call('admin', 'GET', '/api/reports')).j.summary.bills === 3);
     t('monthly report', (await call('admin', 'GET', '/api/reports?group=month')).j.series.length === 1);
     t('dashboard', (await call('admin', 'GET', '/api/dashboard')).j.ok);
     t('password change', (await call('billing', 'POST', '/api/auth/password', { current: 'billing@mishhh', next: 'newpass1' })).j.ok);
     t('me after change', !(await call('billing', 'GET', '/api/auth/me')).j.user.mustChange);
     t('cannot delete non-empty cat', (await call('admin', 'DELETE', '/api/categories/' + honey.categoryId)).s === 400);
-    await new Promise((r) => setTimeout(r, 400)); const saved = JSON.parse(fs.readFileSync(path.join(dir, 'db.json'), 'utf8')); t('persisted to disk', saved.bills.length >= 3 && saved.dishes.find((d) => d.id === honey.id).prices[0] === 279);
+    await new Promise((r) => setTimeout(r, 400)); const saved = JSON.parse(fs.readFileSync(path.join(dir, 'db.json'), 'utf8')); t('persisted to disk', saved.bills.length >= 4 && saved.dishes.find((d) => d.id === honey.id).prices[0] === 279);
     r = await fetch(B + '/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{bad' }); t('bad json 400', r.status === 400);
   } catch (e) { fails++; console.log('ERROR', e); }
   srv.kill();
